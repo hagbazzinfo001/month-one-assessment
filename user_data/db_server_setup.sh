@@ -1,30 +1,40 @@
-#cloud-config
+
+
+
+
+
 #!/bin/bash
-# Install Postgres, initialize, set password, listen on 0.0.0.0
-sudo yum update -y
+# Installs Postgres (Postgres 12 from Amazon Linux 2 repo) and starts it
 
-# Amazon Linux 2: install postgres server package
-sudo yum install -y postgresql-server postgresql-contrib
+yum update -y
+amazon-linux-extras enable postgresql12
+yum install -y postgresql-server postgresql-contrib
 
-# Initialize DB
-sudo postgresql-setup initdb
+# Initialize DB and enable remote connections (listen on all)
+postgresql-setup --initdb
+sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/g" /var/lib/pgsql/data/postgresql.conf
 
-# Configure postgres to listen on all addresses
-sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" /var/lib/pgsql/data/postgresql.conf
-
-# Allow md5 auth from web servers' subnet (10.0.3.0/24 and 10.0.4.0/24)
+# Allow password auth from private subnets
 cat >> /var/lib/pgsql/data/pg_hba.conf <<EOF
-# Allow internal application subnets
-host    all             all             10.0.3.0/24            trust
-host    all             all             10.0.4.0/24            trust
+host    all             all             10.0.3.0/24         md5
+host    all             all             10.0.4.0/24         md5
 EOF
 
-# Start DB and enable
-sudo systemctl enable postgresql
-sudo systemctl start postgresql
+systemctl enable postgresql
+systemctl start postgresql
 
-# Set postgres password and create an app database and user
-# Create app user and database without password
-sudo -u postgres psql -c "CREATE USER appuser;"
-sudo -u postgres psql -c "CREATE DATABASE appdb OWNER appuser;"
+# Create a user and database for testing
+sudo -u postgres psql -c "CREATE USER techcorp WITH PASSWORD '#Hagbazz003';"
+sudo -u postgres psql -c "CREATE DATABASE techcorp_db OWNER techcorp;"
 
+# -------------------------------
+# Enable SSH password login
+# -------------------------------
+# Set Linux password for ec2-user
+echo "ec2-user:#Hagbazz003" | sudo chpasswd
+
+# Enable password authentication in SSH
+sudo sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
+
+# Restart SSH service to apply changes
+sudo systemctl restart sshd

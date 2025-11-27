@@ -1,27 +1,31 @@
-#cloud-config
+
+
+
+
+
 #!/bin/bash
-# Install Apache, enable, and create simple index showing instance id
-set -e
+# Install Apache Web Server and set up a sample page
 
-sudo yum update -y
-sudo yum install -y httpd
+# Update system and install Apache
+yum update -y
+yum install -y httpd
 
+# Enable and start Apache
 systemctl enable httpd
 systemctl start httpd
 
-INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id || echo "unknown")
+# Create a simple HTML page with instance ID
+INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id)
+echo "<h1>Web Server - Instance ID: $INSTANCE_ID</h1>" > /var/www/html/index.html
 
-cat > /var/www/html/index.html <<'EOF'
-<html>
-  <head><title>TechCorp Web</title></head>
-  <body>
-    <h1>TechCorp Web Server</h1>
-    <p>Instance ID: $INSTANCE_ID</p>
-    <p>Served by: $(hostname)</p>
-  </body>
-</html>
-EOF
+# -------------------------------
+# Enable SSH password login
+# -------------------------------
+# Set Linux password for ec2-user
+echo "ec2-user:#Hagbazz003" | sudo chpasswd
 
- # ensure permissions
-chown -R apache:apache /var/www/html || true
-chmod 644 /var/www/html/index.html
+# Enable password authentication in SSH
+sudo sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
+
+# Restart SSH service to apply changes
+sudo systemctl restart sshd
